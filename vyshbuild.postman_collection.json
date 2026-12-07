@@ -1,0 +1,112 @@
+{
+  "info": {
+    "name": "ВышBuild",
+    "description": "Сначала отправьте сдачу. Запрос автоматически сохранит submissionId для получения отчёта. В поле file выберите examples/main.cpp или свой исходник.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "assignmentId", "value": "dz-3" },
+    { "key": "submissionId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Отправить сдачу",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/submissions",
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            { "key": "student", "value": "Иван Петров", "type": "text" },
+            { "key": "assignment_id", "value": "{{assignmentId}}", "type": "text" },
+            { "key": "file", "src": "examples/main.cpp", "type": "file" }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Создан отчёт', () => {",
+              "  pm.response.to.have.status(201);",
+              "  const report = pm.response.json();",
+              "  pm.expect(report.success).to.be.a('boolean');",
+              "  pm.expect(report.details).to.be.an('array');",
+              "  pm.collectionVariables.set('submissionId', report.submission_id);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Получить отчёт по сдаче",
+      "request": { "method": "GET", "url": "{{baseUrl}}/reports/{{submissionId}}" },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Получен нужный отчёт', () => {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json().submission_id).to.eql(pm.collectionVariables.get('submissionId'));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Получить сводку по заданию",
+      "request": { "method": "GET", "url": "{{baseUrl}}/assignments/{{assignmentId}}/reports" },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Счётчики сходятся со списком', () => {",
+              "  pm.response.to.have.status(200);",
+              "  const summary = pm.response.json();",
+              "  pm.expect(summary.total).to.eql(summary.passed + summary.failed);",
+              "  pm.expect(summary.reports).to.have.lengthOf(summary.total);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Попробовать отправить без файла",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/submissions",
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            { "key": "student", "value": "Иван Петров", "type": "text" },
+            { "key": "assignment_id", "value": "{{assignmentId}}", "type": "text" }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Пропущен обязательный файл', () => {",
+              "  pm.response.to.have.status(400);",
+              "  pm.expect(pm.response.json().error).to.eql('invalid_submission');",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

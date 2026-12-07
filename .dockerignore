@@ -1,0 +1,7 @@
+.git
+build
+data
+tests
+examples
+README.md
+*.postman_collection.json

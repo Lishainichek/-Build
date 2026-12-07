@@ -1,0 +1,35 @@
+services:
+  store:
+    build:
+      context: .
+      target: store
+    volumes:
+      - artifacts:/data
+
+  analyze:
+    build:
+      context: .
+      target: analyze
+    environment:
+      STORE_URL: http://store:8080
+    depends_on:
+      - store
+    volumes:
+      - reports:/data
+
+  gateway:
+    build:
+      context: .
+      target: gateway
+    environment:
+      STORE_URL: http://store:8080
+      ANALYZE_URL: http://analyze:8080
+    depends_on:
+      - store
+      - analyze
+    ports:
+      - "127.0.0.1:8080:8080"
+
+volumes:
+  artifacts:
+  reports:

@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ВышBuild</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #f3f5f8; color: #17243b; font: 16px/1.5 system-ui, sans-serif; }
+    header { background: #14243d; color: white; }
+    .wrap { max-width: 1100px; margin: auto; padding: 0 24px; }
+    header .wrap { padding-block: 25px; display: flex; align-items: baseline; gap: 16px; }
+    h1 { margin: 0; font-size: 30px; letter-spacing: -.04em; }
+    header span { color: #c2cde1; font-size: 14px; }
+    main.wrap { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr);
+                gap: 24px; align-items: start; padding-block: 32px; }
+    section { background: #fff; border: 1px solid #dce3ee; border-radius: 12px; padding: 22px; }
+    h2 { margin: 0 0 18px; font-size: 21px; }
+    form { display: grid; gap: 14px; }
+    label { display: grid; min-width: 0; gap: 5px; font-size: 14px; font-weight: 600; }
+    input, button { font: inherit; }
+    input { width: 100%; padding: 8px 10px; border: 1px solid #bac6d8; border-radius: 6px; color: inherit; }
+    input[type=file] { padding: 8px; }
+    input::file-selector-button { margin-right: 8px; padding: 4px 8px; border: 0;
+                                 border-radius: 4px; background: #e8edf5; color: #293d5c; }
+    small, .muted { color: #51637c; font-weight: 400; }
+    button { border: 0; border-radius: 6px; background: #244b8c; color: white;
+             padding: 9px 14px; font-weight: 650; cursor: pointer; }
+    button:hover { background: #193969; }
+    button:disabled { opacity: .65; cursor: wait; }
+    a { color: #244b8c; }
+    :focus-visible { outline: 3px solid #6c9ce9; outline-offset: 3px; }
+    .search { grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 10px; }
+    .notice { margin: 12px 0 0; font-size: 14px; color: #51637c; }
+    .notice[data-error=true] { color: #a12132; }
+    dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 18px 0; }
+    dl div { background: #f3f5f8; padding: 8px 10px; border-radius: 6px; }
+    dt { color: #51637c; font-size: 13px; overflow-wrap: anywhere; }
+    dd { margin: 0; font-size: 22px; font-weight: 650; }
+    .cards { display: grid; gap: 8px; }
+    .card { border: 1px solid #dce3ee; border-radius: 8px; padding: 12px; overflow-wrap: anywhere; }
+    #latest { margin-top: 16px; }
+    .card-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 12px; }
+    .badge { font-size: 12px; font-weight: 650; background: #fce9eb; color: #a12132;
+             padding: 2px 8px; border-radius: 20px; }
+    .badge[data-passed=true] { background: #ddf5e9; color: #126346; }
+    .card p { font-size: 13px; margin: 6px 0 0; }
+    details { margin-top: 8px; font-size: 14px; }
+    summary { cursor: pointer; }
+    ul { padding-left: 20px; margin: 6px 0; }
+    [hidden] { display: none !important; }
+    @media (max-width: 720px) {
+      main.wrap { grid-template-columns: 1fr; gap: 14px; padding-block: 20px; }
+      header .wrap { display: block; padding-block: 15px; }
+      .wrap { padding-inline: 14px; }
+      section { padding: 17px; }
+    }
+  </style>
+</head>
+<body>
+  <header><div class="wrap"><h1>ВышBuild</h1><span>Проверка домашних работ на сборку</span></div></header>
+  <main class="wrap">
+    <section>
+      <h2>Сдать работу</h2>
+      <form id="submit">
+        <label>Студент
+          <input name="student" placeholder="Имя и фамилия" required maxlength="160">
+        </label>
+        <label>ID задания
+          <input name="assignment_id" placeholder="dz-3" required maxlength="64">
+        </label>
+        <label>Файл с исходниками
+          <input type="file" name="file" accept=".cpp,.cc,.cxx,.zip" required>
+          <small>.cpp, .cc, .cxx или .zip, до 10 МиБ</small>
+        </label>
+        <button>Отправить на проверку</button>
+      </form>
+      <p class="notice" id="submit-status" role="status" hidden></p>
+      <div id="latest" hidden></div>
+    </section>
+    <section>
+      <h2>Отчёты по заданию</h2>
+      <form id="search" class="search">
+        <label>ID задания
+          <input name="assignment_id" value="dz-3" required maxlength="64">
+        </label>
+        <button>Показать</button>
+      </form>
+      <p class="notice" id="search-status" role="status" hidden></p>
+      <dl id="counts" hidden>
+        <div><dt>Всего</dt><dd id="total"></dd></div>
+        <div><dt>Прошли</dt><dd id="passed"></dd></div>
+        <div><dt>Не прошли</dt><dd id="failed"></dd></div>
+      </dl>
+      <div class="cards" id="reports"></div>
+    </section>
+  </main>
+  <template id="report">
+    <article class="card">
+      <div class="card-head"><strong class="file"></strong><span class="badge"></span></div>
+      <p class="meta muted"></p>
+      <details>
+        <summary>Детали проверки</summary>
+        <ul></ul>
+        <a>Открыть JSON</a>
+      </details>
+    </article>
+  </template>
+  <script>
+    const submit = document.querySelector('#submit');
+    const search = document.querySelector('#search');
+    const submitStatus = document.querySelector('#submit-status');
+    const searchStatus = document.querySelector('#search-status');
+    const latest = document.querySelector('#latest');
+    const reports = document.querySelector('#reports');
+    const counts = document.querySelector('#counts');
+    let searchVersion = 0;
+
+    function showStatus(element, message, isError = false) {
+      element.textContent = message;
+      element.dataset.error = isError;
+      element.hidden = !message;
+    }
+
+    async function request(url, options) {
+      let response;
+      try {
+        response = await fetch(url, options);
+      } catch {
+        throw new Error('Нет связи с Gateway.');
+      }
+      const data = await response.json().catch(() => null);
+      if (!response.ok || !data) {
+        throw new Error(data?.message || 'Gateway вернул неожиданный ответ.');
+      }
+      return data;
+    }
+
+    function reportCard(report, open = false) {
+      const card = document.querySelector('#report').content.cloneNode(true);
+      card.querySelector('.file').textContent = report.filename;
+      const badge = card.querySelector('.badge');
+      badge.dataset.passed = report.success;
+      badge.textContent = report.success ? 'Прошла проверку' : 'Не прошла проверку';
+      const time = new Date(report.submitted_at).toLocaleString('ru-RU');
+      card.querySelector('.meta').textContent = [report.student, time, report.size_bytes + ' Б'].join(' · ');
+      const list = card.querySelector('ul');
+      for (const detail of report.details) {
+        const item = document.createElement('li');
+        item.textContent = detail;
+        list.append(item);
+      }
+      card.querySelector('details').open = open;
+      const link = card.querySelector('a');
+      link.href = '/reports/' + encodeURIComponent(report.submission_id);
+      return card;
+    }
+
+    async function loadReports() {
+      const version = ++searchVersion;
+      const button = search.querySelector('button');
+      button.disabled = true;
+      counts.hidden = true;
+      reports.replaceChildren();
+      showStatus(searchStatus, 'Загружаем отчёты…');
+      try {
+        const id = search.elements.assignment_id.value.trim();
+        if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) {
+          throw new Error('В ID задания используйте латиницу, цифры, дефис или подчёркивание.');
+        }
+        const data = await request('/assignments/' + encodeURIComponent(id) + '/reports');
+        if (version !== searchVersion) return;
+        for (const key of ['total', 'passed', 'failed']) {
+          document.getElementById(key).textContent = data[key];
+        }
+        counts.hidden = false;
+        for (const report of data.reports) {
+          reports.append(reportCard(report));
+        }
+        showStatus(searchStatus, data.total ? '' : 'По этому заданию пока нет сдач.');
+      } catch (error) {
+        if (version === searchVersion) showStatus(searchStatus, error.message, true);
+      } finally {
+        if (version === searchVersion) button.disabled = false;
+      }
+    }
+
+    submit.addEventListener('submit', async event => {
+      event.preventDefault();
+      const button = submit.querySelector('button');
+      button.disabled = true;
+      latest.hidden = true;
+      showStatus(submitStatus, 'Проверяем файл…');
+      try {
+        const report = await request('/submissions', {method: 'POST', body: new FormData(submit)});
+        latest.replaceChildren(reportCard(report, true));
+        latest.hidden = false;
+        showStatus(submitStatus, '');
+        search.elements.assignment_id.value = report.assignment_id;
+        await loadReports();
+      } catch (error) {
+        showStatus(submitStatus, error.message, true);
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    search.addEventListener('submit', event => {
+      event.preventDefault();
+      loadReports();
+    });
+    loadReports();
+  </script>
+</body>
+</html>
